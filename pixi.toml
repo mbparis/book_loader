@@ -31,7 +31,9 @@ lxml = "*"
 cffi = "*"
 
 [pypi-dependencies]
-book-loader = { path = ".", editable = false }
+# Editable, so every build bundles the current source rather than a copy made
+# when the environment was first installed.
+book-loader = { path = ".", editable = true }
 
 [tasks]
 build = { cmd = "pyinstaller --noconfirm --clean --distpath dist --workpath build/pyinstaller packaging/book-loader.spec" }

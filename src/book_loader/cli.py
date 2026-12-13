@@ -10,6 +10,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Optional
 from importlib.metadata import version, PackageNotFoundError
+from .core.conversion.epub_to_pdf import DEFAULT_PAGE_SIZE, PAGE_SIZES
 from .core.workflow import BookLoader
 from .utils.config import Config
 from .utils.errors import BookLoaderError
@@ -164,8 +165,17 @@ def cli():
     default="python",
     help="PDF conversion engine: python (default) or calibre",
 )
+@click.option(
+    "--page-size",
+    type=click.Choice(list(PAGE_SIZES)),
+    default=DEFAULT_PAGE_SIZE,
+    show_default=True,
+    help="PDF page size for the python engine (paper-pro / remarkable2 match the reMarkable screens)",
+)
 @click.option("--keep-encrypted", is_flag=True, help="Keep encrypted file")
-def process(acsm_file, output, auth_dir, optimize, to_pdf, convert_engine, keep_encrypted):
+def process(
+    acsm_file, output, auth_dir, optimize, to_pdf, convert_engine, page_size, keep_encrypted
+):
     """Process ACSM file and output DRM-free EPUB or PDF
 
     Examples:
@@ -190,6 +200,7 @@ def process(acsm_file, output, auth_dir, optimize, to_pdf, convert_engine, keep_
             to_pdf=to_pdf,
             convert_engine=convert_engine,
             keep_encrypted=keep_encrypted,
+            page_size=page_size,
         )
 
         click.secho(f"\n✓ Success! Output file: {result_path}", fg="green", bold=True)
@@ -493,7 +504,14 @@ def restore_auth_cmd(backup_file, backup_dir):
     default="python",
     help="Conversion engine: python (default) or calibre",
 )
-def convert(epub_file, output, convert_engine):
+@click.option(
+    "--page-size",
+    type=click.Choice(list(PAGE_SIZES)),
+    default=DEFAULT_PAGE_SIZE,
+    show_default=True,
+    help="PDF page size for the python engine (paper-pro / remarkable2 match the reMarkable screens)",
+)
+def convert(epub_file, output, convert_engine, page_size):
     """Convert EPUB to PDF
 
     Examples:
@@ -514,7 +532,7 @@ def convert(epub_file, output, convert_engine):
             pdf_path = epub_file.with_suffix(".pdf")
 
         # Convert
-        engine = ConversionEngine(engine=convert_engine)
+        engine = ConversionEngine(engine=convert_engine, page_size=page_size)
         engine.convert_epub_to_pdf(epub_file, pdf_path)
 
         click.secho(f"\n✓ Success! Output file: {pdf_path}", fg="green", bold=True)

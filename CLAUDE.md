@@ -141,7 +141,8 @@ Try all combinations (4 hashes × N MACs × M UserIDs) until decryption succeeds
 
 ### Adobe ACSM
 ```bash
-book-loader process book.acsm [-o OUTPUT_DIR] [--to-pdf] [--auth-dir AUTH_DIR]
+book-loader process book.acsm [-o OUTPUT_DIR] [--to-pdf] [--page-size paper-pro|remarkable2|a4|letter] [--auth-dir AUTH_DIR]
+book-loader convert book.epub [-o OUTPUT.pdf] [--page-size ...]   # default page size: paper-pro (reMarkable Paper Pro screen)
 book-loader auth create [--anonymous | --adobe-id --email EMAIL]
 book-loader auth info
 book-loader auth backup [-o BACKUP_DIR]

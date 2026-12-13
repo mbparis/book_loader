@@ -27,6 +27,7 @@ class BookLoader:
         to_pdf: bool = False,
         convert_engine: str = "python",
         keep_encrypted: bool = False,
+        page_size: str = "paper-pro",
     ) -> Path:
         """
         Complete processing workflow.
@@ -84,7 +85,7 @@ class BookLoader:
             pdf_path = current_path.with_suffix(".pdf")
 
             try:
-                engine = ConversionEngine(engine=convert_engine)
+                engine = ConversionEngine(engine=convert_engine, page_size=page_size)
                 engine.convert_epub_to_pdf(current_path, pdf_path)
 
                 # Delete intermediate decrypted EPUB after PDF conversion (controlled by keep_encrypted flag)

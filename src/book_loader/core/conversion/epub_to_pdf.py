@@ -4,13 +4,36 @@ EPUB to PDF converter.
 
 import tempfile
 import shutil
+from html import escape as html_escape
 from pathlib import Path
 from ebooklib import epub
 from io import BytesIO
 
+# Page presets. The reMarkable presets match each tablet's screen exactly, so
+# pages are shown at true size with no scaling and text keeps its point size.
+#   paper-pro:   reMarkable Paper Pro, 1620x2160 px at 229 ppi = 179.7 x 239.6 mm
+#   remarkable2: reMarkable 2,         1404x1872 px at 226 ppi = 157.8 x 210.4 mm
+# Both are 3:4, so either one fills the screen on either tablet (scaled).
+PAGE_SIZES = {
+    "paper-pro": {"size": "179.7mm 239.6mm", "margin": "10mm 9mm 11mm", "font_size": "12pt"},
+    "remarkable2": {"size": "157.8mm 210.4mm", "margin": "9mm 8mm 10mm", "font_size": "11pt"},
+    "a4": {"size": "A4", "margin": "2cm", "font_size": "12pt"},
+    "letter": {"size": "letter", "margin": "2cm", "font_size": "12pt"},
+}
+DEFAULT_PAGE_SIZE = "paper-pro"
+
 
 class EpubToPdfConverter:
     """EPUB to PDF converter (pure Python implementation)."""
+
+    def __init__(self, page_size: str = DEFAULT_PAGE_SIZE):
+        """
+        Args:
+            page_size: One of PAGE_SIZES ("paper-pro", "remarkable2", "a4", "letter")
+        """
+        if page_size not in PAGE_SIZES:
+            raise ValueError(f"Unsupported page size: {page_size}")
+        self.page_size = page_size
 
     def convert(self, epub_path: Path, pdf_path: Path) -> None:
         """
@@ -57,29 +80,43 @@ class EpubToPdfConverter:
         """Extract HTML content from EPUB."""
         content_parts = []
 
-        # Add basic CSS
+        page = PAGE_SIZES[self.page_size]
+        language = book.get_metadata("DC", "language")
+        lang = html_escape(language[0][0], quote=True) if language else "en"
+
+        # Fonts: sturdy reading faces that ship with macOS. Thin-stroked
+        # fallbacks (Times, Songti) look faint on e-ink. PingFang is avoided
+        # because WeasyPrint renders it with missing glyphs. Latin text uses the
+        # first font; CJK glyphs fall through to the first CJK font.
         content_parts.append(
-            """
+            f"""
         <!DOCTYPE html>
-        <html>
+        <html lang="{lang}">
         <head>
             <meta charset="utf-8">
             <style>
-                body {
-                    font-family: "Noto Serif TC", "Microsoft JhengHei", serif;
-                    line-height: 1.8;
-                    margin: 2cm;
-                    font-size: 12pt;
-                }
-                h1 { font-size: 24pt; margin-top: 2cm; }
-                h2 { font-size: 20pt; margin-top: 1.5cm; }
-                h3 { font-size: 16pt; margin-top: 1cm; }
-                p { text-align: justify; margin: 0.5cm 0; text-indent: 2em; }
-                img { max-width: 100%; height: auto; }
-                @page {
-                    size: A4;
-                    margin: 2cm;
-                }
+                @page {{
+                    size: {page["size"]};
+                    margin: {page["margin"]};
+                }}
+                body {{
+                    font-family: "Charter", "Iowan Old Style", "Georgia",
+                                 "Hiragino Sans CNS", "Heiti TC", serif;
+                    font-size: {page["font_size"]};
+                    line-height: 1.45;
+                    margin: 0;
+                }}
+                h1 {{ font-size: 1.6em; margin: 1.2em 0 0.6em; line-height: 1.2; }}
+                h2 {{ font-size: 1.35em; margin: 1.1em 0 0.5em; line-height: 1.25; }}
+                h3 {{ font-size: 1.15em; margin: 1em 0 0.4em; }}
+                p {{
+                    text-align: justify;
+                    hyphens: auto;
+                    hyphenate-character: "-";
+                    margin: 0 0 0.35em;
+                    text-indent: 1.5em;
+                }}
+                img {{ max-width: 100%; height: auto; }}
             </style>
         </head>
         <body>

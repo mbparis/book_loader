@@ -3,22 +3,24 @@ Format conversion module.
 """
 
 from pathlib import Path
-from .epub_to_pdf import EpubToPdfConverter
+from .epub_to_pdf import DEFAULT_PAGE_SIZE, PAGE_SIZES, EpubToPdfConverter
 from .calibre_wrapper import CalibreConverter
 
 
 class ConversionEngine:
     """Unified conversion engine interface."""
 
-    def __init__(self, engine: str = "python"):
+    def __init__(self, engine: str = "python", page_size: str = DEFAULT_PAGE_SIZE):
         """
         Args:
             engine: Conversion engine, 'python' or 'calibre'
+            page_size: Page preset for the python engine (see PAGE_SIZES);
+                ignored by calibre, which uses its own settings
         """
         self.engine = engine
 
         if engine == "python":
-            self.converter = EpubToPdfConverter()
+            self.converter = EpubToPdfConverter(page_size=page_size)
         elif engine == "calibre":
             self.converter = CalibreConverter()
         else:
@@ -37,4 +39,10 @@ class ConversionEngine:
         print(f"✓ Conversion complete: {pdf_path}")
 
 
-__all__ = ["ConversionEngine", "EpubToPdfConverter", "CalibreConverter"]
+__all__ = [
+    "ConversionEngine",
+    "EpubToPdfConverter",
+    "CalibreConverter",
+    "PAGE_SIZES",
+    "DEFAULT_PAGE_SIZE",
+]
