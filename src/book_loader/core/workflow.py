@@ -82,7 +82,8 @@ class BookLoader:
         # 5. Optional: Convert to PDF
         if to_pdf and current_path.suffix == ".epub":
             print(f"\nConverting to PDF (using {convert_engine} engine)...")
-            pdf_path = current_path.with_suffix(".pdf")
+            pdf_name = "".join(current_path.stem.split()) + ".pdf"
+            pdf_path = current_path.with_name(pdf_name)
 
             try:
                 engine = ConversionEngine(engine=convert_engine, page_size=page_size)
