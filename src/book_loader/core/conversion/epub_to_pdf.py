@@ -6,6 +6,7 @@ import tempfile
 import shutil
 from html import escape as html_escape
 from pathlib import Path
+import ebooklib
 from ebooklib import epub
 from io import BytesIO
 
@@ -135,6 +136,8 @@ class EpubToPdfConverter:
 
         content_parts.append("<hr/>")
 
+        image_names = {i.get_name() for i in self._image_items(book)}
+
         # Extract all document content
         for item in book.get_items():
             if item.get_type() == 9:  # EBOOKLIB.ITEM_DOCUMENT
@@ -142,6 +145,9 @@ class EpubToPdfConverter:
                     content = item.get_content().decode("utf-8")
                     # Remove HTML and body tags, keep only content
                     content = self._clean_html(content)
+                    content = self._rewrite_resource_paths(
+                        content, item.get_name(), image_names
+                    )
                     content_parts.append(content)
                 except Exception as e:
                     print(f"Warning: Failed to extract content from {item.get_name()}: {e}")
@@ -170,12 +176,45 @@ class EpubToPdfConverter:
 
         return html
 
+    def _rewrite_resource_paths(self, html: str, doc_name: str, known: set) -> str:
+        """Rewrite relative src/href values to EPUB-root paths.
+
+        Chapters are merged into one HTML file at the temp root, so paths that
+        were relative to each chapter's folder must become root-relative, which
+        is where _extract_images writes the files.
+        """
+        import posixpath
+        import re
+        from urllib.parse import unquote
+
+        base = posixpath.dirname(doc_name)
+
+        def fix(m):
+            attr, quote, value = m.group(1), m.group(2), m.group(3)
+            if re.match(r"^(?:[a-zA-Z][a-zA-Z0-9+.-]*:|#|/)", value):
+                return m.group(0)
+            path = posixpath.normpath(posixpath.join(base, unquote(value)))
+            if path in known:
+                return f"{attr}={quote}{path}{quote}"
+            if re.search(r"\.(jpe?g|png|gif|svg|webp)$", path, re.IGNORECASE):
+                print(f"Warning: {doc_name} references missing image {value}")
+            return m.group(0)
+
+        return re.sub(
+            r"""((?:src|xlink:href))=(["'])(.*?)\2""", fix, html, flags=re.IGNORECASE
+        )
+
+    @staticmethod
+    def _image_items(book):
+        """Yield image-like items (ebooklib ITEM_IMAGE=1, ITEM_VECTOR=5, ITEM_COVER=10)."""
+        kinds = {ebooklib.ITEM_IMAGE, ebooklib.ITEM_VECTOR, ebooklib.ITEM_COVER}
+        return [i for i in book.get_items() if i.get_type() in kinds]
+
     def _extract_images(self, book) -> dict:
         """Extract images from EPUB."""
         images = {}
 
-        for item in book.get_items():
-            if item.get_type() == 6:  # EBOOKLIB.ITEM_IMAGE
-                images[item.get_name()] = item.get_content()
+        for item in self._image_items(book):
+            images[item.get_name()] = item.get_content()
 
         return images
